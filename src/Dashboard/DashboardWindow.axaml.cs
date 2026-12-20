@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -29,8 +30,18 @@ public partial class DashboardWindow : Window
     private string _lastState = "";
     private readonly string _runtimeDir;   // src/runtime  (state.txt, results.csv)
     private readonly string _videosDir;    // Dashboard/videos   (event clips)
+    private readonly string _detectorDir;  // src/detector (run_detector.py, .venv)
     private readonly string _bufferDir = Path.Combine(Path.GetTempPath(), "glide_buffer");
     private const int ClipSeconds = 5;
+
+    // YOLO detector process
+    private string? _modelPath;
+    private Process? _detector;
+    private volatile bool _detectorReady = false;
+    private readonly object _frameLock = new();
+    private byte[]? _latestFrame;
+    private SemaphoreSlim? _frameSignal;
+    private CancellationTokenSource? _detectorCts;
 
     // Camera preview
     private const int PreviewW = 960;
@@ -49,6 +60,7 @@ public partial class DashboardWindow : Window
         var projectDir = FindProjectDir();
         _runtimeDir = Path.GetFullPath(Path.Combine(projectDir, "..", "runtime"));
         _videosDir = Path.Combine(projectDir, "videos");
+        _detectorDir = Path.GetFullPath(Path.Combine(projectDir, "..", "detector"));
 
         ApplyGlow();
         SetDriverState("Focused");
@@ -63,7 +75,11 @@ public partial class DashboardWindow : Window
         signalTimer.Tick += (_, _) => PollSignals();
         signalTimer.Start();
 
-        Closing += (_, _) => StopPreview();
+        Closing += (_, _) =>
+        {
+            StopPreview();
+            StopDetector();
+        };
     }
 
     // Finds the folder that contains Dashboard.csproj
@@ -237,11 +253,166 @@ public partial class DashboardWindow : Window
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Load model",
-            AllowMultiple = false
+            AllowMultiple = false,
+            FileTypeFilter = new[]
+            {
+                new FilePickerFileType("YOLO weights") { Patterns = new[] { "*.pt" } },
+                FilePickerFileTypes.All
+            }
         });
 
-        if (files.Count > 0)
-            ModelNameText.Text = files[0].Name;
+        if (files.Count == 0) return;
+
+        var localPath = files[0].TryGetLocalPath();
+        if (string.IsNullOrEmpty(localPath))
+        {
+            ModelNameText.Text = "Invalid model path";
+            return;
+        }
+
+        _modelPath = localPath;
+        var displayName = files[0].Name;
+        ModelNameText.Text = $"Loading {displayName}...";
+        StartDetector(localPath, displayName);
+    }
+
+    private void StartDetector(string modelPath, string displayName)
+    {
+        StopDetector();
+
+        var scriptPath = Path.Combine(_detectorDir, "run_detector.py");
+        if (!File.Exists(scriptPath))
+        {
+            ModelNameText.Text = "Detector script missing";
+            return;
+        }
+
+        var venvPython = Path.Combine(_detectorDir, ".venv", "bin", "python");
+        var pythonExe = File.Exists(venvPython) ? venvPython : "python3";
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = pythonExe,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+
+        foreach (var a in new[]
+        {
+            scriptPath,
+            "--model", modelPath,
+            "--state", Path.Combine(_runtimeDir, "state.txt"),
+            "--width", PreviewW.ToString(),
+            "--height", PreviewH.ToString()
+        })
+        {
+            psi.ArgumentList.Add(a);
+        }
+
+        Process proc;
+        try
+        {
+            proc = Process.Start(psi)!;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Failed to start detector: {ex.Message}");
+            ModelNameText.Text = $"{displayName} (start failed)";
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        var signal = new SemaphoreSlim(0, 1);
+        _detector = proc;
+        _detectorCts = cts;
+        _frameSignal = signal;
+        _detectorReady = false;
+
+        // Drain stderr so the subprocess never blocks on stderr pipe buffer
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                while (await proc.StandardError.ReadLineAsync() is { } errLine)
+                    Console.Error.WriteLine($"[detector] {errLine}");
+            }
+            catch { }
+        });
+
+        _ = Task.Run(async () =>
+        {
+            var ct = cts.Token;
+            try
+            {
+                var readyLine = await proc.StandardOutput.ReadLineAsync(ct);
+                if (readyLine is null || !readyLine.StartsWith("READY", StringComparison.Ordinal))
+                {
+                    Console.Error.WriteLine($"[detector] Unexpected startup output: {readyLine}");
+                    Dispatcher.UIThread.Post(() => ModelNameText.Text = $"{displayName} (load failed)");
+                    return;
+                }
+
+                _detectorReady = true;
+                Dispatcher.UIThread.Post(() => ModelNameText.Text = $"{displayName} (ready)");
+
+                var stdin = proc.StandardInput.BaseStream;
+                while (!ct.IsCancellationRequested && !proc.HasExited)
+                {
+                    await signal.WaitAsync(ct);
+                    if (!_monitoring) continue;
+
+                    byte[]? frame;
+                    lock (_frameLock)
+                    {
+                        frame = _latestFrame;
+                        _latestFrame = null;
+                    }
+                    if (frame is null) continue;
+
+                    await stdin.WriteAsync(frame, 0, frame.Length, ct);
+                    await stdin.FlushAsync(ct);
+
+                    var resp = await proc.StandardOutput.ReadLineAsync(ct);
+                    if (resp is null) break;
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[detector] Loop error: {ex.Message}");
+                if (!ct.IsCancellationRequested)
+                    Dispatcher.UIThread.Post(() => ModelNameText.Text = $"{displayName} (stopped)");
+            }
+            finally
+            {
+                if (ReferenceEquals(_detector, proc))
+                    _detectorReady = false;
+            }
+        });
+    }
+
+    private void StopDetector()
+    {
+        _detectorReady = false;
+        try { _detectorCts?.Cancel(); } catch { }
+        _detectorCts = null;
+
+        try { _frameSignal?.Dispose(); } catch { }
+        _frameSignal = null;
+
+        try
+        {
+            if (_detector is { HasExited: false })
+            {
+                try { _detector.StandardInput.Close(); } catch { }
+                if (!_detector.WaitForExit(500)) _detector.Kill();
+            }
+        }
+        catch { }
+        _detector = null;
     }
 
     private void OnStartStop(object? sender, RoutedEventArgs e)
@@ -249,6 +420,24 @@ public partial class DashboardWindow : Window
         _monitoring = !_monitoring;
         StartButton.Content = _monitoring ? "Stop monitoring" : "Start monitoring";
         ApplyGlow();
+
+        if (!_monitoring)
+        {
+            try
+            {
+                Directory.CreateDirectory(_runtimeDir);
+                File.WriteAllText(Path.Combine(_runtimeDir, "state.txt"), "drowsy=0 distracted=0\n");
+            }
+            catch { }
+        }
+        else if (_detectorReady)
+        {
+            var sig = _frameSignal;
+            if (sig is not null && sig.CurrentCount == 0)
+            {
+                try { sig.Release(); } catch { }
+            }
+        }
     }
 
     private void OnMuteToggle(object? sender, RoutedEventArgs e)
@@ -412,6 +601,18 @@ public partial class DashboardWindow : Window
                     int n = await stream.ReadAsync(buf, read, frameBytes - read);
                     if (n == 0) return;
                     read += n;
+                }
+                if (_monitoring && _detectorReady)
+                {
+                    lock (_frameLock)
+                    {
+                        _latestFrame = buf;
+                    }
+                    var sig = _frameSignal;
+                    if (sig is not null && sig.CurrentCount == 0)
+                    {
+                        try { sig.Release(); } catch { }
+                    }
                 }
                 Dispatcher.UIThread.Post(() => ShowFrame(buf));
             }

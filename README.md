@@ -14,6 +14,14 @@ Drowsiness and distraction cause accidents, drivers disable or circumvent driver
 
 ---
 
+<div align="center">
+
+![Live Demo](Images/Demo.gif)
+
+***Caption: Live Glide dashboard demo running real-time YOLO11n driver monitoring***
+
+</div>
+
 ![System Block](Images/SystemBlock.png)
 
 <p align="center"><em><strong>Caption: System Block diagram split into three stages. Pre-deployment, Real-time And post-session pipelines.</strong></em></p>
@@ -52,8 +60,26 @@ Needs a webcam. Tested on Arch-based Linux only.
 ```text
 ./
 ├── .gitignore
-├── src/
 ├── Images/
+│   ├── Demo.gif
+│   ├── Example.png
+│   ├── Hardware.png
+│   └── SystemBlock.png
+├── model/
+│   └── weights/
+│       └── dms_eval_weights/
+├── src/
+│   ├── Dashboard/          # Avalonia C# desktop UI (Glide)
+│   │   ├── Startup/
+│   │   ├── Dashboard.csproj
+│   │   ├── DashboardWindow.axaml(.cs)
+│   │   ├── MainWindow.axaml(.cs)
+│   │   └── videos/         # Saved event clips
+│   ├── detector/           # Python YOLO inference backend
+│   │   ├── pyproject.toml
+│   │   ├── run_detector.py
+│   │   └── uv.lock
+│   └── runtime/            # Live state.txt and results.csv
 └── README.md
 ```
 ## Authors
