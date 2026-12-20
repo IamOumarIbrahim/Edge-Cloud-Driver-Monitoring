@@ -1,6 +1,5 @@
 <h1 align="center">Edge-Cloud Driver Monitoring with Improved User Experience<h1>
 
-## Overview
 Drowsiness and distraction cause accidents, Drivers disable or circumvent driver monitoring systems if the user experience (UX) needs are not met, putting lives at risk. Taking into account the tired working person, several improvements in these systems can be done to better fit the target audience.
 
 ## Deliverables
@@ -11,14 +10,23 @@ Drowsiness and distraction cause accidents, Drivers disable or circumvent driver
 5. Reports on drowsiness and distraction detection, UX and edge performance 
 6. Modern web driver analytics dashboard & full open-source repository
 
+
 ![System Block](Images/SystemBlock.png)
-***Caption: System Block diagram split into three stages. Pre-deployment, Real-time And post-session pipelines.***
+
+<p align="center">***Caption: System Block diagram split into three stages. Pre-deployment, Real-time And post-session pipelines.***</p>
 
 ![Hardware](Images/Hardware.png)
-***Caption: Hardware components used***
+
+<p align="center">***Caption: Hardware components used***</p>
+
+<div align="center">
 
 ![Example](Images/Example.png)
+
 ***Caption: Preliminary results from our dataset***
+
+</div>
+
 
 ## Project Structure
 
