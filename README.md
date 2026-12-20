@@ -1,1 +1,42 @@
-# Edge-Cloud-Driver-Monitoring
+<h1 align="center">Edge-Cloud Driver Monitoring with Improved User Experience<h1>
+
+## Overview
+Drowsiness and distraction cause accidents, Drivers disable or circumvent driver monitoring systems if the user experience (UX) needs are not met, putting lives at risk. Taking into account the tired working person, several improvements in these systems can be done to better fit the target audience.
+
+## Deliverables
+1. A dataset curated on videos that we record in-cabin 
+2. Multi-modal alert designs and voice command assets 
+3. Object detection model’s weights trained on public datasets and ours
+4. Edge deployment on Raspberry Pi 5 
+5. Reports on drowsiness and distraction detection, UX and edge performance 
+6. Modern web driver analytics dashboard & full open-source repository
+
+![System Block](Images/SystemBlock.png)
+***Caption: System Block diagram split into three stages. Pre-deployment, Real-time And post-session pipelines.***
+
+![Hardware](Images/Hardware.png)
+***Caption: Hardware components used***
+
+![Example](Images/Example.png)
+***Caption: Preliminary results from our dataset***
+
+## Project Structure
+
+```text
+./
+├── .gitignore
+├── src/
+├── Images/
+└── README.md
+```
+## Authors
+
+**Supervisor:** Dr. Mohamad Khairi Bin Ishak
+**Group:** 34
+| Name | Student ID |
+| :--- | :--- |
+| Oumar Mamoun Ibrahim | U22200741 |
+| Abdullah Jafar Abdelhamid | U23101327 |
+| Faris Munadhil Ahmed Alagha | U23104246 |
+| Mohamed Ahmed Saad Khafagy | U20101649 |
+
