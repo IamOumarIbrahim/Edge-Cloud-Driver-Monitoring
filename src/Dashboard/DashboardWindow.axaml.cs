@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -24,6 +26,11 @@ public partial class DashboardWindow : Window
     private bool _muted = false;
     private bool _testRunning = false;
 
+    // Configuration (loaded from repo root config.json)
+    private readonly AppConfig _config;
+    private int PreviewW => _config.Camera.PreviewWidth;
+    private int PreviewH => _config.Camera.PreviewHeight;
+
     // Saving
     private bool _saveVideo = false;
     private bool _saveResults = false;
@@ -31,8 +38,14 @@ public partial class DashboardWindow : Window
     private readonly string _runtimeDir;   // src/runtime  (state.txt, results.csv)
     private readonly string _videosDir;    // Dashboard/videos   (event clips)
     private readonly string _detectorDir;  // src/detector (run_detector.py, .venv)
+    private readonly string _soundsDir;    // assets/sounds (3-stage alert chimes)
     private readonly string _bufferDir = Path.Combine(Path.GetTempPath(), "glide_buffer");
-    private const int ClipSeconds = 5;
+
+    // 3-stage hybrid alert escalation (repeat occurrences in window + calm persistence step-up)
+    private readonly List<DateTime> _recentAlerts = new();
+    private DateTime _lastChimeAt = DateTime.MinValue;
+    private int _currentStage = 0;
+    private Process? _audioProc;
 
     // YOLO detector process
     private string? _modelPath;
@@ -44,8 +57,6 @@ public partial class DashboardWindow : Window
     private CancellationTokenSource? _detectorCts;
 
     // Camera preview
-    private const int PreviewW = 960;
-    private const int PreviewH = 540;   // 16:9
     private Process? _ffmpeg;
     private WriteableBitmap? _bitmap;
 
@@ -58,20 +69,22 @@ public partial class DashboardWindow : Window
         InitializeComponent();
 
         var projectDir = FindProjectDir();
+        var repoRoot = Path.GetFullPath(Path.Combine(projectDir, "..", ".."));
+        _config = AppConfig.Load(Path.Combine(repoRoot, "config.json"));
         _runtimeDir = Path.GetFullPath(Path.Combine(projectDir, "..", "runtime"));
         _videosDir = Path.Combine(projectDir, "videos");
         _detectorDir = Path.GetFullPath(Path.Combine(projectDir, "..", "detector"));
+        _soundsDir = Path.Combine(repoRoot, "assets", "sounds");
 
         ApplyGlow();
         SetDriverState("Focused");
 
         UpdateCameraStatus();
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(_config.Polling.CameraCheckSeconds) };
         timer.Tick += (_, _) => UpdateCameraStatus();
         timer.Start();
 
-        // Read the detector's state file every 50 ms
-        var signalTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+        var signalTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(_config.Polling.SignalPollMs) };
         signalTimer.Tick += (_, _) => PollSignals();
         signalTimer.Start();
 
@@ -119,10 +132,60 @@ public partial class DashboardWindow : Window
             catch { return; } // file missing: keep the current state
         }
 
-        if (state == _lastState) return;
+        var wasFocused = _lastState == "Focused" || string.IsNullOrEmpty(_lastState);
+        if (state != _lastState)
+            SetDriverState(state);                     // also logs CSV and saves the clip
 
-        SetDriverState(state);                         // also logs CSV and saves the clip
-        if (state != "Focused" && !_muted) PlayAlertSound();
+        UpdateHybridAlert(state, wasFocused);
+    }
+
+    // Escalates by repeat occurrences within AlertWindowSeconds (1st->S1, 2nd->S2, 3rd+->S3),
+    // and calmly steps up if the alert persists, with cooldowns to avoid nagging.
+    private void UpdateHybridAlert(string state, bool wasFocused)
+    {
+        if (state == "Focused" || !_monitoring)
+        {
+            _currentStage = 0;
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var sinceLastChime = (now - _lastChimeAt).TotalSeconds;
+        var alerts = _config.Alerts;
+        var maxStage = state == "Drowsy" ? alerts.MaxStageDrowsy : alerts.MaxStageDistracted;
+
+        if (wasFocused)
+        {
+            if (sinceLastChime < alerts.MinGapSeconds) return;
+
+            var stage = Math.Min(maxStage, RecordAlertAndGetStage(now));
+            _currentStage = stage;
+            _lastChimeAt = now;
+            if (!_muted) PlayAlertSound(stage);
+            return;
+        }
+
+        // Still continuously in an alert state: calmly step up without spamming.
+        if (_currentStage < maxStage && sinceLastChime >= alerts.PersistStepSeconds)
+        {
+            var stage = Math.Max(_currentStage + 1, RecordAlertAndGetStage(now));
+            _currentStage = Math.Min(maxStage, stage);
+            _lastChimeAt = now;
+            if (!_muted) PlayAlertSound(_currentStage);
+        }
+        else if (_currentStage >= maxStage && sinceLastChime >= alerts.RepeatCooldownSeconds)
+        {
+            _lastChimeAt = now;
+            if (!_muted) PlayAlertSound(_currentStage);
+        }
+    }
+
+    private int RecordAlertAndGetStage(DateTime now)
+    {
+        var cutoff = now.AddSeconds(-_config.Alerts.WindowSeconds);
+        _recentAlerts.RemoveAll(t => t < cutoff);
+        _recentAlerts.Add(now);
+        return Math.Min(3, _recentAlerts.Count);
     }
 
     // ---------- Saving: checkboxes and buttons ----------
@@ -224,7 +287,7 @@ public partial class DashboardWindow : Window
         if (segs.Count < 2) return;
 
         segs.RemoveAt(segs.Count - 1);                       // newest piece is still being written
-        var take = segs.Skip(Math.Max(0, segs.Count - ClipSeconds)).ToList();
+        var take = segs.Skip(Math.Max(0, segs.Count - _config.Camera.ClipSeconds)).ToList();
 
         Directory.CreateDirectory(_videosDir);
         var list = Path.Combine(_bufferDir, $"list_{Guid.NewGuid():N}.txt");
@@ -305,8 +368,11 @@ public partial class DashboardWindow : Window
             scriptPath,
             "--model", modelPath,
             "--state", Path.Combine(_runtimeDir, "state.txt"),
-            "--width", PreviewW.ToString(),
-            "--height", PreviewH.ToString()
+            "--width", PreviewW.ToString(CultureInfo.InvariantCulture),
+            "--height", PreviewH.ToString(CultureInfo.InvariantCulture),
+            "--conf", _config.Detector.ConfidenceThreshold.ToString(CultureInfo.InvariantCulture),
+            "--imgsz", _config.Detector.ImageSize.ToString(CultureInfo.InvariantCulture),
+            "--hold-sec", _config.Detector.StateHoldSeconds.ToString(CultureInfo.InvariantCulture)
         })
         {
             psi.ArgumentList.Add(a);
@@ -423,6 +489,9 @@ public partial class DashboardWindow : Window
 
         if (!_monitoring)
         {
+            _recentAlerts.Clear();
+            _currentStage = 0;
+            _lastChimeAt = DateTime.MinValue;
             try
             {
                 Directory.CreateDirectory(_runtimeDir);
@@ -456,9 +525,9 @@ public partial class DashboardWindow : Window
         TestDrowsyButton.IsEnabled = false;
 
         SetDriverState(state);
-        if (!_muted) PlayAlertSound();
+        if (!_muted) PlayAlertSound(state == "Drowsy" ? 3 : 1);
 
-        await Task.Delay(2000);
+        await Task.Delay(_config.Alerts.TestButtonDurationMs);
 
         SetDriverState("Focused");
         TestDistractedButton.IsEnabled = true;
@@ -466,17 +535,34 @@ public partial class DashboardWindow : Window
         _testRunning = false;
     }
 
-    private void PlayAlertSound()
+    private void PlayAlertSound(int stage = 1)
     {
+        var filename = stage switch
+        {
+            1 => "stage1_gentle_nudge.wav",
+            2 => "stage2_moderate_warning.wav",
+            _ => "stage3_urgent_alert.wav"
+        };
+
+        var soundPath = Path.Combine(_soundsDir, filename);
+        if (!File.Exists(soundPath))
+            soundPath = "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga";
+
         try
         {
-            Process.Start(new ProcessStartInfo
+            if (_audioProc is { HasExited: false })
+            {
+                try { _audioProc.Kill(); } catch { }
+            }
+
+            var psi = new ProcessStartInfo
             {
                 FileName = "pw-play",
-                Arguments = "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga",
                 UseShellExecute = false,
                 CreateNoWindow = true
-            });
+            };
+            psi.ArgumentList.Add(soundPath);
+            _audioProc = Process.Start(psi);
         }
         catch { }
     }
@@ -565,7 +651,9 @@ public partial class DashboardWindow : Window
             {
                 "-vf", filter, "-c:v", "libx264", "-preset", "ultrafast",
                 "-pix_fmt", "yuv420p", "-an",
-                "-f", "segment", "-segment_time", "1", "-segment_wrap", "10",
+                "-f", "segment",
+                "-segment_time", _config.Camera.BufferSegmentSeconds.ToString(CultureInfo.InvariantCulture),
+                "-segment_wrap", _config.Camera.BufferSegments.ToString(CultureInfo.InvariantCulture),
                 "-reset_timestamps", "1",
                 Path.Combine(_bufferDir, "seg%03d.mp4")
             });

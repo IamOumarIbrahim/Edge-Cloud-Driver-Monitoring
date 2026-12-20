@@ -1,0 +1,27 @@
+{
+  "detector": {
+    "confidence_threshold": 0.35,
+    "image_size": 640,
+    "state_hold_seconds": 0.8
+  },
+  "alerts": {
+    "window_seconds": 60.0,
+    "min_gap_seconds": 2.0,
+    "persist_step_seconds": 5.0,
+    "repeat_cooldown_seconds": 8.0,
+    "max_stage_distracted": 2,
+    "max_stage_drowsy": 3,
+    "test_button_duration_ms": 2000
+  },
+  "camera": {
+    "preview_width": 960,
+    "preview_height": 540,
+    "clip_seconds": 5,
+    "buffer_segments": 10,
+    "buffer_segment_seconds": 1
+  },
+  "polling": {
+    "signal_poll_ms": 50,
+    "camera_check_seconds": 2.0
+  }
+}
