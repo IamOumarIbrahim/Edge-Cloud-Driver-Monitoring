@@ -1,0 +1,133 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        x:Class="Dashboard.DashboardWindow"
+        Width="1400" Height="650"
+        Title="Glide">
+
+    <Grid ColumnDefinitions="350,*,350" Margin="12">
+
+        <!-- LEFT: model + camera status + test buttons -->
+        <Border Grid.Column="0" Padding="16"
+                Background="#22808080" BorderBrush="#44808080" BorderThickness="1"
+                CornerRadius="12">
+            <StackPanel Spacing="10" VerticalAlignment="Top">
+                <Button x:Name="LoadModelButton" Content="Load model" Click="OnLoadModel"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                <TextBlock x:Name="ModelNameText" Text="No model loaded" Opacity="0.6"
+                           TextTrimming="CharacterEllipsis"/>
+
+                <!-- Camera status, then two test buttons side by side -->
+                <StackPanel Spacing="10" Margin="0,16,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <materialIcons:MaterialIcon Kind="Webcam" Width="24" Height="24"/>
+                        <Ellipse x:Name="CameraDot" Width="12" Height="12"
+                                 VerticalAlignment="Center" Fill="Gray"/>
+                        <TextBlock x:Name="CameraNameText" Text="No camera" Opacity="0.6"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,*">
+                        <Button x:Name="TestDistractedButton" Grid.Column="0" Content="Test distracted"
+                                Click="OnTestDistracted" Margin="0,0,5,0"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                        <Button x:Name="TestDrowsyButton" Grid.Column="1" Content="Test drowsy"
+                                Click="OnTestDrowsy" Margin="5,0,0,0"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- MIDDLE -->
+        <Grid Grid.Column="1" Margin="12,0" RowDefinitions="4*,2*">
+
+            <Border Grid.Row="0" Margin="0,0,0,12"
+                    Background="#22808080" BorderBrush="#44808080" BorderThickness="1"
+                    CornerRadius="12">
+
+                <Viewbox Stretch="Uniform" Margin="40">
+                    <!-- 1600 x 900 = 16:9, sharp corners, shows the live camera -->
+                    <Border Width="1600" Height="900" ClipToBounds="True"
+                            Background="#22808080" BorderBrush="#66808080" BorderThickness="4"
+                            CornerRadius="0">
+                        <Grid>
+                            <Image x:Name="CameraImage" Stretch="UniformToFill"/>
+                            <TextBlock x:Name="PreviewText" Text="No camera" FontSize="60"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Opacity="0.6"/>
+                        </Grid>
+                    </Border>
+                </Viewbox>
+
+            </Border>
+
+            <!-- Bottom panel: empty for now -->
+            <Border Grid.Row="1"
+                    Background="#22808080" BorderBrush="#44808080" BorderThickness="1"
+                    CornerRadius="12"/>
+
+        </Grid>
+
+        <!-- RIGHT: monitoring controls (top) + saving options + status (bottom) -->
+        <Border Grid.Column="2" Padding="16"
+                Background="#22808080" BorderBrush="#44808080" BorderThickness="1"
+                CornerRadius="12">
+            <Grid>
+
+                <!-- Top: start/stop + mute -->
+                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Top">
+
+                    <!-- The glow lives on this wrapper, around the button's rectangle -->
+                    <Border x:Name="StartGlow" Grid.Column="0" CornerRadius="8" Margin="4,4,10,4">
+                        <Button x:Name="StartButton" Content="Start monitoring"
+                                Click="OnStartStop" CornerRadius="8" BorderThickness="1.5"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                    </Border>
+
+                    <!-- Mute button: icon changes with state -->
+                    <Button x:Name="MuteButton" Grid.Column="1" VerticalAlignment="Center"
+                            Click="OnMuteToggle">
+                        <materialIcons:MaterialIcon x:Name="MuteIcon" Kind="BellOff" Width="22" Height="22"/>
+                    </Button>
+                </Grid>
+
+                <!-- Saving options -->
+                <StackPanel Spacing="10" VerticalAlignment="Top" Margin="4,80,4,0">
+                    <CheckBox x:Name="SaveVideoCheck" Content="Save video" Click="OnSaveVideoChanged"/>
+                    <CheckBox x:Name="SaveResultsCheck" Content="Save results" Click="OnSaveResultsChanged"/>
+
+                    <Grid ColumnDefinitions="*,*" Margin="0,6,0,0">
+                        <Button Grid.Column="0" Content="Reset results" Click="OnResetResults"
+                                Margin="0,0,5,0" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"/>
+                        <Button Grid.Column="1" Content="Delete videos" Click="OnDeleteVideos"
+                                Margin="5,0,0,0" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"/>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*">
+                        <Button Grid.Column="0" Content="Open results" Click="OnOpenResults"
+                                Margin="0,0,5,0" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"/>
+                        <Button Grid.Column="1" Content="Open videos" Click="OnOpenVideos"
+                                Margin="5,0,0,0" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"/>
+                    </Grid>
+                </StackPanel>
+
+                <!-- Bottom of the right panel: wide status box. Click it to cycle states (temporary test) -->
+                <Border x:Name="StatusBox" PointerPressed="OnStatusClick"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
+                        Margin="12" Padding="16,12"
+                        Background="#22808080" BorderBrush="Gray" BorderThickness="1.5"
+                        CornerRadius="12">
+                    <TextBlock x:Name="DriverStateText" Text="Focused" FontSize="28"
+                               FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                </Border>
+
+            </Grid>
+        </Border>
+
+    </Grid>
+</Window>

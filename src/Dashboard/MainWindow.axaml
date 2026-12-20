@@ -1,0 +1,35 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="500"
+        x:Class="Dashboard.MainWindow"
+        Width="800" Height="500"
+        Title="Glide">
+
+    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="24">
+
+        <TextBlock Text="Welcome to Glide" FontSize="36" FontWeight="Bold"
+                   HorizontalAlignment="Center"/>
+
+        <!-- The card -->
+        <Border Width="420" Padding="30" CornerRadius="16"
+                Background="#22808080" BorderBrush="#44808080" BorderThickness="1">
+            <StackPanel Spacing="12">
+                <TextBlock x:Name="StepCounter" HorizontalAlignment="Center" Opacity="0.6"/>
+                <materialIcons:MaterialIcon x:Name="StepIcon" Width="72" Height="72"
+                                            HorizontalAlignment="Center"/>
+                <TextBlock x:Name="StepText" FontSize="20" TextWrapping="Wrap"
+                           TextAlignment="Center"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Buttons -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12">
+            <Button x:Name="BackButton" Content="Back" Click="OnBack"/>
+            <Button x:Name="NextButton" Content="Next" Click="OnNext"/>
+        </StackPanel>
+
+    </StackPanel>
+</Window>

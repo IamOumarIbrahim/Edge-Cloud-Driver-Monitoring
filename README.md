@@ -1,7 +1,7 @@
 <h1 align="center">Edge-Cloud Driver Monitoring with Improved User Experience</h1>
 
 ## Overview
-Drowsiness and distraction cause accidents, Drivers disable or circumvent driver monitoring systems if the user experience (UX) needs are not met, putting lives at risk. Taking into account the tired working person, several improvements in these systems can be done to better fit the target audience.
+Drowsiness and distraction cause accidents, drivers disable or circumvent driver monitoring systems if the user experience (UX) needs are not met, putting lives at risk. Taking into account the tired working person, several improvements in these systems can be done to better fit the target audience.
 
 ## Deliverables
 1. A dataset curated on videos that we record in-cabin 
@@ -11,6 +11,8 @@ Drowsiness and distraction cause accidents, Drivers disable or circumvent driver
 5. Reports on drowsiness and distraction detection, UX and edge performance 
 6. Modern web driver analytics dashboard & full open-source repository
 
+
+---
 
 ![System Block](Images/SystemBlock.png)
 
@@ -28,6 +30,22 @@ Drowsiness and distraction cause accidents, Drivers disable or circumvent driver
 
 </div>
 
+### Requirements (Linux)
+
+```bash
+sudo pacman -S dotnet-sdk ffmpeg pipewire sound-theme-freedesktop
+```
+
+The Avalonia and icon packages download automatically on the first run.
+
+### Run
+
+```bash
+cd src/Dashboard
+dotnet run
+```
+
+Needs a webcam. Tested on Arch-based Linux only.
 
 ## Project Structure
 

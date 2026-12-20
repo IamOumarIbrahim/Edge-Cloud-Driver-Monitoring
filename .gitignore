@@ -1,0 +1,58 @@
+# --- Datasets & Media ---
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.zip
+*.tar.gz
+datasets/
+data/raw/
+data/processed/
+
+# --- ML Models & Weights ---
+*.pt
+*.pth
+*.onnx
+*.engine
+*.trt
+*.weights
+*.h5
+*.tflite
+checkpoints/
+runs/
+
+# --- Python & Virtual Environments ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+
+# --- C++ / Edge Build Artifacts ---
+build/
+*.o
+*.obj
+*.exe
+*.so
+*.dll
+
+# --- C# / .NET (Dashboard) ---
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.log
+
+# --- Secrets, API Keys & Cloud Configs ---
+.env
+*.pem
+*.key
+secrets.json
+
+# --- OS & IDE Files ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
