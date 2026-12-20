@@ -13,11 +13,11 @@ Drowsiness and distraction cause accidents, Drivers disable or circumvent driver
 
 ![System Block](Images/SystemBlock.png)
 
-<p align="center">***Caption: System Block diagram split into three stages. Pre-deployment, Real-time And post-session pipelines.***</p>
+<p align="center"><em><strong>Caption: System Block diagram split into three stages. Pre-deployment, Real-time And post-session pipelines.</strong></em></p>
 
 ![Hardware](Images/Hardware.png)
 
-<p align="center">***Caption: Hardware components used***</p>
+<p align="center"><em><strong>Caption: Hardware components used</strong></em></p>
 
 <div align="center">
 
@@ -40,7 +40,9 @@ Drowsiness and distraction cause accidents, Drivers disable or circumvent driver
 ## Authors
 
 **Supervisor:** Dr. Mohamad Khairi Bin Ishak
+
 **Group:** 34
+
 | Name | Student ID |
 | :--- | :--- |
 | Oumar Mamoun Ibrahim | U22200741 |
