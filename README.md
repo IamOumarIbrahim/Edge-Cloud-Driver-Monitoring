@@ -1,4 +1,4 @@
-<h1 align="center">Edge-Cloud Driver Monitoring with Improved User Experience<h1>
+<h1 align="center">Edge-Cloud Driver Monitoring with Improved User Experience</h1>
 
 ## Overview
 Drowsiness and distraction cause accidents, Drivers disable or circumvent driver monitoring systems if the user experience (UX) needs are not met, putting lives at risk. Taking into account the tired working person, several improvements in these systems can be done to better fit the target audience.
